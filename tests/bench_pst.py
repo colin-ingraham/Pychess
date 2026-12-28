@@ -18,11 +18,27 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 
 from bot import Maximus, Minimax, RandomMoveBot
 from evaluate import evaluate_material, evaluate_pst
+from move import EN_PASSANT
+from piece import Pawn
 from tests.helpers import BLACK, WHITE, standard_game
 
 INF = 10_000_000
 OPENING_PLIES = 4
 MAX_GAME_PLIES = 240
+
+
+_pawn_moves = Pawn.possible_moves
+
+
+def _pawn_moves_without_stale_en_passant(self, board):
+    """Workaround: a pawn that double-pushed long ago is still offered for en
+    passant.  If a piece now stands on the destination, undo_move wipes it off
+    the board, which corrupts the game.  Harmless once the engine is fixed."""
+    return [m for m in _pawn_moves(self, board)
+            if m.kind != EN_PASSANT or m.destination.piece is None]
+
+
+Pawn.possible_moves = _pawn_moves_without_stale_en_passant
 
 
 class Instrumented:

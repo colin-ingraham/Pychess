@@ -30,7 +30,7 @@ class Minimax(Bot):
     def minimax(self, topcolor, color, game, depth, alpha, beta): 
         if depth == self.depth:
             if game.is_in_check(color) and not game.generate_legal_moves(color):
-                return self.mate_score(color, topcolor, depth)
+                return self.mate_score(color, topcolor, depth), None
             return self.calculate_score(game, topcolor), None
         
         moves = game.generate_legal_moves(color)

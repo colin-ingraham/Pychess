@@ -77,11 +77,15 @@ class Pawn(Piece):
             left = board.find_tile(self.tile, -1, 0)
             if left and left.piece and left.piece.name == "Pawn" and left.piece.color != self.color:
                 if len(left.piece.past_tiles) == 2: # Double Pawn Push
-                    moves.append(Move(piece=self, origin=origin, destination=board.find_tile(self.tile, -1, 1 * self.direction), kind=EN_PASSANT, captured=left.piece, captured_tile=left))
+                    destination = board.find_tile(self.tile, -1, 1 * self.direction)
+                    if not destination.piece:
+                        moves.append(Move(piece=self, origin=origin, destination=destination, kind=EN_PASSANT, captured=left.piece, captured_tile=left))
             right = board.find_tile(self.tile, 1, 0)
             if right and right.piece and right.piece.name == "Pawn" and right.piece.color != self.color:
                 if len(right.piece.past_tiles) == 2:
-                    moves.append(Move(piece=self, origin=origin, destination=board.find_tile(self.tile, 1, 1 * self.direction), kind=EN_PASSANT, captured=right.piece, captured_tile=right))
+                    destination = board.find_tile(self.tile, 1, 1 * self.direction)
+                    if not destination.piece:
+                        moves.append(Move(piece=self, origin=origin, destination=destination, kind=EN_PASSANT, captured=right.piece, captured_tile=right))
 
 
 
