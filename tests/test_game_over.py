@@ -12,17 +12,17 @@ Checkmate and stalemate come before the draw rules: a mate delivered on the
 hundredth half-move is still mate (FIDE 9.3).  ``is_in_draw`` returns
 ``(is_draw, reason)``; the helpers behind it return the reason string or None.
 
-``color`` is passed explicitly because ``Maximus`` asks about positions deep in
+``color`` is passed explicitly because ``Material`` asks about positions deep in
 its search, where ``current_player`` is not the side to move.
 
 The last two classes cover the callers: ``game_loop``'s end-of-game messages,
-and ``Maximus``, which calls ``is_game_over`` inside its search.
+and ``Material``, which calls ``is_game_over`` inside its search.
 """
 
 import unittest
 from unittest import mock
 
-from bot import Maximus
+from bot import Material
 from tests.helpers import (
     BLACK,
     WHITE,
@@ -102,7 +102,7 @@ class CheckmateTest(ChessTestCase):
 
 
 class ColorArgumentTest(ChessTestCase):
-    """The verdict follows ``color``, not ``current_player`` - as in a Maximus search."""
+    """The verdict follows ``color``, not ``current_player`` - as in a Material search."""
 
     def test_mate_is_seen_when_it_is_not_that_sides_turn(self):
         game = position(*BLACK_MATED, turn=WHITE)
@@ -233,12 +233,12 @@ class GameLoopEndingTest(ChessTestCase):
 
 
 # --------------------------------------------------------------------------- #
-#  Maximus: is_game_over inside the search
+#  Material: is_game_over inside the search
 # --------------------------------------------------------------------------- #
 
-class MaximusGameOverTest(ChessTestCase):
+class MaterialGameOverTest(ChessTestCase):
     def choose(self, game, color, depth=2):
-        bot = Maximus("Max", color, depth=depth)
+        bot = Material("Material", color, depth=depth)
         with mock.patch("builtins.print"):
             return bot.choose_move(game)
 

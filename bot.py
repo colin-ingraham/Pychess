@@ -9,7 +9,7 @@ class Bot:
         pass
 
 class RandomMoveBot(Bot):
-    def __init__(self, name, color):
+    def __init__(self, name, color, depth=None): # depth is ignored, accepted so every bot can be built the same way
         super().__init__(name, color)
 
     def choose_move(self, game):
@@ -84,7 +84,7 @@ class Minimax(Bot):
     def calculate_score(self, game, topcolor):
         return evaluate_pst(game, topcolor)
 
-class Maximus(Minimax): # Old Minimax Bot, only uses Material and not Piece Square Tables
+class Material(Minimax): # Same search as Minimax, but scores Material only and not Piece Square Tables
     def __init__(self, name, color, depth=3):
         super().__init__(name, color, depth)
 

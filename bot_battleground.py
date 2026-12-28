@@ -2,11 +2,11 @@ from game import Game
 from bot import *
 print("Welcome to Bot Battleground!")
 
-bots = {"1": RandomMoveBot, "2": Minimax, "3": Maximus}
+bots = {"1": RandomMoveBot, "2": Minimax, "3": Material}
 bot_names = {"1": "RandomMoveBot", "2": "PST", "3": "Material"}
 
-b1 = input("Choose your first bot!\n(1) Random Move Bot\n(2) MiniMax Bot\n(3) Maximus\nInput :: ")
-b2 = input("Choose your second bot!\n(1) Random Move Bot\n(2) MiniMax Bot\n(3) Maximus\nInput :: ")
+b1 = input("Choose your first bot!\n(1) Random Move Bot\n(2) MiniMax Bot\n(3) Material\nInput :: ")
+b2 = input("Choose your second bot!\n(1) Random Move Bot\n(2) MiniMax Bot\n(3) Material\nInput :: ")
 games = input("How many games should they play? ")
 
 colors = ["Black", "White"]

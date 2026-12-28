@@ -1,8 +1,8 @@
-"""Timing report for Maximus.  Not part of the unit test run (no ``test_`` prefix).
+"""Timing report for Material.  Not part of the unit test run (no ``test_`` prefix).
 
-    python -m tests.bench_maximus            # depths 1-3, plus a game against RandomMoveBot
-    python -m tests.bench_maximus --deep     # adds depth 4 (several minutes)
-    python -m tests.bench_maximus --profile  # adds a cProfile breakdown of one depth-3 search
+    python -m tests.bench_material            # depths 1-3, plus a game against RandomMoveBot
+    python -m tests.bench_material --deep     # adds depth 4 (several minutes)
+    python -m tests.bench_material --profile  # adds a cProfile breakdown of one depth-3 search
 """
 
 import argparse
@@ -14,9 +14,9 @@ import statistics
 import time
 from unittest import mock
 
-from bot import Maximus, RandomMoveBot
+from bot import Material, RandomMoveBot
 from tests.helpers import WHITE, BLACK, play, position, standard_game
-from tests.test_maximus import CountingFullMinimax, CountingMaximus, INF
+from tests.test_material import CountingFullMinimax, CountingMaterial, INF
 
 ITALIAN = ("e4", "e5", "Nf3", "Nc6", "Bc4", "Bc5", "O-O", "Nf6", "d3", "d6")
 MAX_GAME_PLIES = 200
@@ -56,7 +56,7 @@ def depth_table(depths, with_full):
         color = game.current_player.color
         n_moves = len(game.generate_legal_moves(color))
         for depth in depths:
-            secs, nodes = timed_search(CountingMaximus, game, color, depth)
+            secs, nodes = timed_search(CountingMaterial, game, color, depth)
             row = f"{name:<11} {depth:>5} {n_moves:>5} {secs:>9.3f} {nodes:>8} {nodes / secs:>8.0f}"
             if with_full and depth <= 3:
                 fsecs, fnodes = timed_search(CountingFullMinimax, game, color, depth)
@@ -68,7 +68,7 @@ def depth_table(depths, with_full):
 def play_game(depth, seed):
     random.seed(seed)
     game = standard_game()
-    bots = {WHITE: Maximus("Max", WHITE, depth=depth), BLACK: RandomMoveBot("Rand", BLACK)}
+    bots = {WHITE: Material("Material", WHITE, depth=depth), BLACK: RandomMoveBot("Rand", BLACK)}
     game.player1, game.player2 = bots[WHITE], bots[BLACK]
     game.current_player = game.player1
     game.state_freq[game.make_state()] += 1
@@ -92,7 +92,7 @@ def play_game(depth, seed):
 
 
 def game_report(depth, games):
-    print(f"\n== Maximus (depth {depth}, White) vs RandomMoveBot: {games} games ==")
+    print(f"\n== Material (depth {depth}, White) vs RandomMoveBot: {games} games ==")
     all_think = []
     for seed in range(games):
         start = time.perf_counter()
@@ -102,14 +102,14 @@ def game_report(depth, games):
               f"  per move avg {statistics.mean(think):.3f}s  max {max(think):.3f}s", flush=True)
     all_think.sort()
     p95 = all_think[int(0.95 * (len(all_think) - 1))]
-    print(f"all Maximus moves: n={len(all_think)} median {statistics.median(all_think):.3f}s"
+    print(f"all Material moves: n={len(all_think)} median {statistics.median(all_think):.3f}s"
           f"  p95 {p95:.3f}s  max {all_think[-1]:.3f}s")
 
 
 def profile_report():
     print("\n== cProfile: one depth-3 search from the middlegame (top 12 by cumulative time) ==")
     game = middlegame()
-    bot = Maximus("Prof", game.current_player.color, depth=3)
+    bot = Material("Prof", game.current_player.color, depth=3)
     prof = cProfile.Profile()
     with mock.patch("builtins.print"):
         prof.runcall(bot.minimax, bot.color, bot.color, game, 0, -INF, INF)

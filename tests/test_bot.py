@@ -113,6 +113,10 @@ class BotConstructionTest(unittest.TestCase):
     def test_is_a_bot(self):
         # game_loop recognises bots with isinstance(..., Bot)
         self.assertIsInstance(RandomMoveBot("Robo", WHITE), Bot)
+
+    def test_accepts_a_depth_like_the_other_bots(self):
+        """Regression: bot_battleground builds every bot with ``depth=``."""
+        self.assertEqual(RandomMoveBot("Robo", WHITE, depth=2).color, WHITE)
         self.assertIs(game_module.Bot, Bot)
 
 

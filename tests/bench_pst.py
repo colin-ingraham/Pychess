@@ -1,7 +1,7 @@
-"""Piece-square bot (Minimax) against Maximus (material only) and RandomMoveBot.
+"""Piece-square bot (Minimax) against Material (material only) and RandomMoveBot.
 
     python -m tests.bench_pst speed --depth 3
-    python -m tests.bench_pst match --opponent maximus --depth 2 --pairs 20
+    python -m tests.bench_pst match --opponent material --depth 2 --pairs 20
     python -m tests.bench_pst match --opponent random --depth 2 --pairs 5
 
 A match plays each random opening twice with colours swapped, so a lopsided
@@ -16,7 +16,7 @@ import time
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
-from bot import Maximus, Minimax, RandomMoveBot
+from bot import Material, Minimax, RandomMoveBot
 from evaluate import evaluate_material, evaluate_pst
 from move import EN_PASSANT
 from piece import Pawn
@@ -59,7 +59,7 @@ class PstBot(Instrumented, Minimax):
     pass
 
 
-class MaterialBot(Instrumented, Maximus):
+class MaterialBot(Instrumented, Material):
     pass
 
 
@@ -90,7 +90,7 @@ def play_game(opponent, depth, seed, pst_color):
     random.seed(seed)
     game = random_position(seed, OPENING_PLIES)
     other = BLACK if pst_color == WHITE else WHITE
-    rival = (MaterialBot("Maximus", other, depth) if opponent == "maximus"
+    rival = (MaterialBot("Material", other, depth) if opponent == "material"
              else RandomMoveBot("Random", other))
     bots = {pst_color: PstBot("PST", pst_color, depth), other: rival}
     seconds = Counter()
@@ -185,7 +185,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("mode", choices=("speed", "match"))
-    parser.add_argument("--opponent", choices=("maximus", "random"), default="maximus")
+    parser.add_argument("--opponent", choices=("material", "random"), default="material")
     parser.add_argument("--depth", type=int, default=2)
     parser.add_argument("--pairs", type=int, default=10)
     parser.add_argument("--workers", type=int, default=8)

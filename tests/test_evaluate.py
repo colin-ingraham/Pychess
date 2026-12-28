@@ -2,7 +2,7 @@
 
 import unittest
 
-from bot import Maximus, Minimax
+from bot import Material, Minimax
 from evaluate import (
     MATERIAL_SCORES, PIECE_TABLES, evaluate_material, evaluate_pst, is_endgame,
     piece_square_value,
@@ -123,7 +123,7 @@ class EvaluationTest(unittest.TestCase):
     def test_bots_use_the_right_evaluation(self):
         game = play(standard_game(), "e4")
         self.assertEqual(Minimax("P", WHITE).calculate_score(game, WHITE), 40)
-        self.assertEqual(Maximus("M", WHITE).calculate_score(game, WHITE), 0)
+        self.assertEqual(Material("M", WHITE).calculate_score(game, WHITE), 0)
 
 
 if __name__ == "__main__":

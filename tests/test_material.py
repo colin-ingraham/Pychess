@@ -1,8 +1,8 @@
-"""Maximus: the minimax search, its alpha-beta pruning, and what it can see.
+"""Material: the minimax search, its alpha-beta pruning, and what it can see.
 
 Pruning must never change the answer, only the work.  ``FullMinimax`` runs the
 same search with the window held wide open, so nothing is ever cut; it is the
-reference that the pruned search is compared against.  ``CountingMaximus``
+reference that the pruned search is compared against.  ``CountingMaterial``
 counts how many positions a search visits.
 
 The positions are small endgames so a full-width search stays quick.
@@ -12,8 +12,7 @@ import random
 import unittest
 from unittest import mock
 
-from bot import Maximus
-from piece import Queen
+from bot import Material
 from tests.helpers import (
     BLACK,
     WHITE,
@@ -38,8 +37,8 @@ POSITIONS = {
 }
 
 
-class FullMinimax(Maximus):
-    """Maximus with pruning switched off: every node gets an infinite window."""
+class FullMinimax(Material):
+    """Material with pruning switched off: every node gets an infinite window."""
 
     def minimax(self, topcolor, color, game, depth, alpha, beta):
         return super().minimax(topcolor, color, game, depth, -INF, INF)
@@ -53,7 +52,7 @@ class CountingMixin:
         return super().minimax(*args)
 
 
-class CountingMaximus(CountingMixin, Maximus):
+class CountingMaterial(CountingMixin, Material):
     pass
 
 
@@ -108,14 +107,14 @@ class PruningCorrectnessTest(ChessTestCase):
             for depth in (1, 2, 3):
                 with self.subTest(position=name, depth=depth):
                     game, turn = build(name)
-                    pruned, _ = search(Maximus("Max", turn, depth=depth), game)
+                    pruned, _ = search(Material("Material", turn, depth=depth), game)
                     full, _ = search(FullMinimax("Ref", turn, depth=depth), game)
                     self.assertEqual(pruned, full)
 
     def test_root_score_matches_from_the_opening(self):
         for depth in (1, 2, 3):
             with self.subTest(depth=depth):
-                pruned, _ = search(Maximus("Max", WHITE, depth=depth), standard_game())
+                pruned, _ = search(Material("Material", WHITE, depth=depth), standard_game())
                 full, _ = search(FullMinimax("Ref", WHITE, depth=depth), standard_game())
                 self.assertEqual(pruned, full)
 
@@ -130,7 +129,7 @@ class PruningCorrectnessTest(ChessTestCase):
         game, turn = build("hanging queen")
         for seed in range(15):
             random.seed(seed)
-            score, m = search(Maximus("Max", turn, depth=3), game)
+            score, m = search(Material("Material", turn, depth=3), game)
             self.assertEqual(squares_of(m), ("d1", "d5"), f"seed {seed}: played {m!r}")
 
     def test_chosen_move_really_has_the_reported_score(self):
@@ -147,7 +146,7 @@ class PruningCorrectnessTest(ChessTestCase):
                 for seed in range(6):
                     with self.subTest(position=name, depth=depth, seed=seed):
                         random.seed(seed)
-                        score, m = search(Maximus("Max", turn, depth=depth), game)
+                        score, m = search(Material("Material", turn, depth=depth), game)
                         self.assertEqual(score, best)
                         self.assertEqual(
                             values[m.key()], best,
@@ -169,21 +168,21 @@ class PruningEfficiencyTest(ChessTestCase):
         for name in POSITIONS:
             with self.subTest(position=name):
                 game, turn = build(name)
-                pruned = self.nodes(CountingMaximus, game, turn, 3)
+                pruned = self.nodes(CountingMaterial, game, turn, 3)
                 full = self.nodes(CountingFullMinimax, game, turn, 3)
                 self.assertLess(pruned, full)
 
     def test_depth_one_has_nothing_to_prune(self):
         game, turn = build("rook endgame")
         self.assertEqual(
-            self.nodes(CountingMaximus, game, turn, 1),
+            self.nodes(CountingMaterial, game, turn, 1),
             self.nodes(CountingFullMinimax, game, turn, 1),
         )
 
     def test_depth_one_visits_root_plus_one_node_per_move(self):
         game, turn = build("rook endgame")
         n_moves = len(game.generate_legal_moves(turn))
-        self.assertEqual(self.nodes(CountingMaximus, game, turn, 1), n_moves + 1)
+        self.assertEqual(self.nodes(CountingMaterial, game, turn, 1), n_moves + 1)
 
 
 # --------------------------------------------------------------------------- #
@@ -192,7 +191,7 @@ class PruningEfficiencyTest(ChessTestCase):
 
 class TacticsTest(ChessTestCase):
     def choose(self, game, color, depth):
-        bot = Maximus("Max", color, depth=depth)
+        bot = Material("Material", color, depth=depth)
         with mock.patch("builtins.print"):
             return bot.choose_move(game)
 
@@ -217,18 +216,12 @@ class TacticsTest(ChessTestCase):
     def test_moves_an_attacked_queen_to_safety(self):
         # Rd8 attacks Qd4; Qxd8+ is free, and anything else must leave the d-file.
         game = position("Kg1 Qd4 g2", "Kg8 Rd8 g7")
-        score, _ = search(Maximus("Max", WHITE, depth=2), game)
-        self.assertEqual(score, ROOK)
+        score, _ = search(Material("Material", WHITE, depth=2), game)
+        self.assertEqual(score, QUEEN)  # rook won, queen kept
 
     def queen_up(self):
-        """Kc7 Qd4 vs Ka8, with Black's queen in the graveyard.
-
-        The score counts only the graveyard, so the lost queen has to be there
-        for being ahead to show.  Qb6 is stalemate.
-        """
-        game = position("Kc7 Qd4", "Ka8")
-        game.graveyard.append(Queen(BLACK, None))
-        return game
+        """Kc7 Qd4 vs Ka8: White is a queen up, and Qb6 is stalemate."""
+        return position("Kc7 Qd4", "Ka8")
 
     def assertAvoidsStalemate(self, depth):
         game = self.queen_up()
@@ -258,17 +251,12 @@ class TacticsTest(ChessTestCase):
 
     def test_finds_mate_in_one_at_depth_three(self):
         game = position("Kg1 Ra1 f2 g2 h2", "Kg8 f7 g7 h7")
-        score, m = search(Maximus("Max", WHITE, depth=3), game)
+        score, m = search(Material("Material", WHITE, depth=3), game)
         self.assertEqual(score, MATE - 1)
 
-    @unittest.expectedFailure
     def test_sees_being_mated_on_the_last_ply(self):
-        """KNOWN BUG: the mate found on the last ply is not returned.
-
-        At ``depth == self.depth`` the search does find the mate, but the line
-        calls ``self.mate_score(...)`` without ``return``, so the position is
-        scored on material: a move that allows mate in one scores 0.
-        """
+        """Regression: a mate on the last ply must be returned as a mate score,
+        not scored on material."""
         game = position("Kg1 f2 g2 h2 Nb1", "Kg8 Re8 f7 g7 h7")
         knight_move = next(
             m for m in game.generate_legal_moves(WHITE) if squares_of(m) == ("b1", "c3")
@@ -298,22 +286,22 @@ class SearchIsolationTest(ChessTestCase):
             with self.subTest(position=name):
                 game, turn = build(name)
                 before = snapshot(game)
-                search(Maximus("Max", turn, depth=3), game)
+                search(Material("Material", turn, depth=3), game)
                 self.assertEqual(snapshot(game), before)
 
     def test_search_restores_the_opening(self):
         game = standard_game()
         before = snapshot(game)
-        search(Maximus("Max", WHITE, depth=3), game)
+        search(Material("Material", WHITE, depth=3), game)
         self.assertEqual(snapshot(game), before)
 
     def test_score_is_from_the_bots_point_of_view(self):
         game, _ = build("hanging queen")
-        white_score, _ = search(Maximus("W", WHITE, depth=1), game)
-        self.assertEqual(white_score, QUEEN)
+        white_score, _ = search(Material("W", WHITE, depth=1), game)
+        self.assertEqual(white_score, ROOK)  # queen taken, rook left
         game = position("Ke1 Qd4 a2", "Ke8 Rd8 h7", turn=BLACK)
-        black_score, _ = search(Maximus("B", BLACK, depth=1), game)
-        self.assertEqual(black_score, QUEEN)
+        black_score, _ = search(Material("B", BLACK, depth=1), game)
+        self.assertEqual(black_score, ROOK)
 
 
 if __name__ == "__main__":
