@@ -24,7 +24,6 @@ class Minimax(Bot):
 
     def choose_move(self, game):
         score, move = self.minimax(self.color, self.color, game, 0, -10000000, 10000000)
-        print(f"(Maximus): Choosing move {move} with score {score}")
         return move
 
     def minimax(self, topcolor, color, game, depth, alpha, beta): 

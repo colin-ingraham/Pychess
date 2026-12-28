@@ -31,7 +31,7 @@ class Game:
             self.board.print_board(self.graveyard, self.player1, self.player2)
         state = self.make_state()
         self.state_freq[state] += 1
-        self.game_loop()
+        return self.game_loop()
 
     def is_game_over(self, legal_moves, color):
         state = self.make_state()
@@ -58,8 +58,10 @@ class Game:
                 self.game_over = True
                 if reason == "Checkmate":
                     print(f"Checkmate! {winner.color} wins!")
+                    return winner.color
                 elif reason == "Stalemate" or reason == "Threefold Repetition" or reason == "Insufficient Material" or reason == "Fifty Moves":
                     print(f"{reason} Draw! Game over.")
+                    return None
                 break
             check_symbol = ""
             in_check = self.is_in_check(self.current_player.color)
