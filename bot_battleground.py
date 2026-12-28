@@ -2,9 +2,9 @@ from game import Game
 from bot import *
 print("Welcome to Bot Battleground!")
 
-bots = {"1": RandomMoveBot, "2": Maximus}
-bot1 = input("Choose your first bot!\n(1) Random Move Bot\n(2) Maximus (MiniMax Bot)\nInput :: ")
-bot2 = input("Choose your second bot!\n(1) Random Move Bot\n(2) Maximus (MiniMax Bot)\nInput :: ")
+bots = {"1": RandomMoveBot, "2": Minimax}
+bot1 = input("Choose your first bot!\n(1) Random Move Bot\n(2) MiniMax Bot\nInput :: ")
+bot2 = input("Choose your second bot!\n(1) Random Move Bot\n(2) MiniMax Bot\nInput :: ")
 
 colors = ["Black", "White"]
 bot1 = bots[bot1]("Bot1", colors.pop(random.randrange(len(colors))))

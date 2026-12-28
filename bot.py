@@ -1,4 +1,5 @@
 import random
+from evaluate import *
 class Bot:
     def __init__(self, name, color):
         self.name = name
@@ -16,7 +17,7 @@ class RandomMoveBot(Bot):
         choice = random.choice(legal_moves)
         return choice
 
-class Maximus(Bot): # MiniMax algorithm bot, rendition 1. 
+class Minimax(Bot):
     def __init__(self, name, color, depth=3):
         super().__init__(name, color)
         self.depth = depth
@@ -29,7 +30,7 @@ class Maximus(Bot): # MiniMax algorithm bot, rendition 1.
     def minimax(self, topcolor, color, game, depth, alpha, beta): 
         if depth == self.depth:
             if game.is_in_check(color) and not game.generate_legal_moves(color):
-                self.mate_score(color, topcolor, depth)
+                return self.mate_score(color, topcolor, depth)
             return self.calculate_score(game, topcolor), None
         
         moves = game.generate_legal_moves(color)
@@ -71,23 +72,6 @@ class Maximus(Bot): # MiniMax algorithm bot, rendition 1.
             return -99999 + depth
         return 99999 - depth
 
-    def calculate_score(self, game, topcolor):
-        return self.piece_value(game, topcolor)
-
-    def piece_value(self, game, topcolor):
-        scores = {"Pawn": 100, "Knight": 320, "Bishop": 330, "Rook": 500, "Queen": 900}
-        w_score = 0
-        b_score = 0
-        for piece in game.graveyard:
-            if piece.color == "White":
-                w_score += scores[piece.name]
-            else:
-                b_score += scores[piece.name]
-        if topcolor == "White":
-            return b_score - w_score
-        else:
-            return w_score - b_score
-
     def prioritize_captures(self, game, moves):
         ret = []
         quiets = []
@@ -97,4 +81,13 @@ class Maximus(Bot): # MiniMax algorithm bot, rendition 1.
             else:
                 quiets.append(m)
         return ret + quiets
-                
+
+    def calculate_score(self, game, topcolor):
+        return evaluate_pst(game, topcolor)
+
+class Maximus(Minimax): # Old Minimax Bot, only uses Material and not Piece Square Tables
+    def __init__(self, name, color, depth=3):
+        super().__init__(name, color, depth)
+
+    def calculate_score(self, game, topcolor):
+        return evaluate_material(game, topcolor)
