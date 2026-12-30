@@ -2,6 +2,7 @@ from board import Board
 from piece import *
 from move import *
 from bot import *
+from player import Player
 import time
 import re
 from collections import defaultdict
@@ -20,7 +21,8 @@ CASTLING_SQUARES = {
 }
 
 class Game:
-    def __init__(self, player1, player2, show_board=True, fen="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -"):
+    def __init__(self, player1=Player("P1", "White"), player2=Player("P2", "Black"), show_board=True, fen="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -", train=False):
+
         self.player1 = player1
         self.player2 = player2
         self.board = Board()
@@ -32,13 +34,15 @@ class Game:
             self.en_passant_rights = fen_result[3] # Tile a pawn just skipped over with a double push, otherwise None
         else:
             raise ValueError(f"Invalid FEN: {fen}")
-        self.show_board = show_board
-        self.game_over = False
-        self.graveyard = []
-        self.moves = []
-        self.move_count = 0
-        self.prev_count = 0
-        self.state_freq = defaultdict(int) # How many times has a given game state occurred (used for Threefold Repitition Draw)
+
+        if not train: # Train=True when game is for dataset builds and model training
+            self.show_board = show_board
+            self.game_over = False
+            self.graveyard = []
+            self.moves = []
+            self.move_count = 0
+            self.prev_count = 0
+            self.state_freq = defaultdict(int) # How many times has a given game state occurred (used for Threefold Repitition Draw)
 
     def start_game(self):
         if self.show_board:
