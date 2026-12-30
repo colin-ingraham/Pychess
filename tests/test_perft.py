@@ -69,26 +69,24 @@ POSITIONS = {
     ),
 }
 
-CASTLING_SQUARES = {
-    "K": ("e1", "h1"),
-    "Q": ("e1", "a1"),
-    "k": ("e8", "h8"),
-    "q": ("e8", "a8"),
+CASTLING_FLAGS = {
+    "K": (WHITE, "kingside"),
+    "Q": (WHITE, "queenside"),
+    "k": (BLACK, "kingside"),
+    "q": (BLACK, "queenside"),
 }
 
 
 def from_fen(fen):
     """Build a game from the first three FEN fields (placement, side to move, castling).
 
-    The game has no FEN support, so history is faked the way the rules code reads
-    it: a piece "has moved" when ``len(past_tiles) > 1``.  Pawns off their home
-    rank are marked moved (no double step), and so is every king and rook that
-    has lost its castling right.  The en passant field must be ``-``.
+    The game has no FEN support, so the state the rules code reads is set here:
+    ``castling_rights`` comes from the castling field, and pawns off their home
+    rank are marked moved (no double step).  The en passant field must be ``-``.
     """
     placement, side, castling, en_passant = fen.split()[:4]
     if en_passant != "-":
         raise ValueError("from_fen does not support an en passant square")
-    keeps_rights = {sq for flag in castling if flag in CASTLING_SQUARES for sq in CASTLING_SQUARES[flag]}
 
     game = bare_game()
     for row_index, row in enumerate(placement.split("/")):
@@ -106,10 +104,9 @@ def from_fen(fen):
                 home_rank = 2 if color == WHITE else 7
                 if rank != home_rank:
                     mark_moved(piece)
-            elif not (letter in "KR" and square in keeps_rights):
-                mark_moved(piece)
             file_index += 1
 
+    game.castling_rights = {right: flag in castling for flag, right in CASTLING_FLAGS.items()}
     set_turn(game, WHITE if side == "w" else BLACK)
     return game
 
@@ -190,9 +187,9 @@ class FenLoaderTest(unittest.TestCase):
         self.assertEqual(loaded, real)
 
     def test_castling_rights_follow_the_fen(self):
-        self.assertEqual(from_fen(POSITIONS["kiwipete"][0]).castling_rights(), (True, True, True, True))
-        self.assertEqual(from_fen(POSITIONS["position 5"][0]).castling_rights(), (True, True, False, False))
-        self.assertEqual(from_fen(POSITIONS["position 4"][0]).castling_rights(), (False, False, True, True))
+        self.assertEqual(tuple(from_fen(POSITIONS["kiwipete"][0]).castling_rights.values()), (True, True, True, True))
+        self.assertEqual(tuple(from_fen(POSITIONS["position 5"][0]).castling_rights.values()), (True, True, False, False))
+        self.assertEqual(tuple(from_fen(POSITIONS["position 4"][0]).castling_rights.values()), (False, False, True, True))
 
     def test_side_to_move_follows_the_fen(self):
         self.assertEqual(from_fen(POSITIONS["promotions"][0]).current_player.color, BLACK)

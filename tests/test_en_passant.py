@@ -315,5 +315,24 @@ class EnPassantThroughNotationTest(ChessTestCase):
         self.assertFalse(game.is_in_check(WHITE))
 
 
+class EnPassantRightsTest(ChessTestCase):
+    """``Game.en_passant_rights`` is True only straight after a double pawn push."""
+
+    def test_only_a_double_push_grants_the_right(self):
+        game = standard_game()
+        for notation, expected in (("e4", True), ("Nf6", False), ("d3", False), ("d5", True), ("exd5", False)):
+            with self.subTest(notation=notation):
+                play(game, notation)
+                self.assertIs(game.en_passant_rights, expected)
+
+    def test_undo_restores_the_right(self):
+        game = white_ready()
+        record = move(game, "e1", "e2")
+        self.assertIs(game.en_passant_rights, False)
+        game.undo_move(record)
+        self.assertIs(game.en_passant_rights, True)
+        self.assertTrue(submit(game, "exd6"))
+
+
 if __name__ == "__main__":
     unittest.main()

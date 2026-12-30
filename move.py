@@ -18,6 +18,8 @@ class Move:
         self.promotion_type = promotion_type
         self.promoted_piece = promoted_piece
         self.prev_count = None
+        self.prev_castling_rights = None
+        self.prev_en_passant_rights = None
 
     def key(self): 
         return (self.origin, self.destination, self.promotion_type)

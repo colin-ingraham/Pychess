@@ -4,7 +4,8 @@
 interactive ``game_loop`` that blocks on ``input()``.  None of that is usable
 from a test, so the helpers here build a ``Game`` instance without running the
 constructor and populate only the state the rules code actually reads:
-``board``, ``pieces``, ``graveyard``, the two players and ``current_player``.
+``board``, ``pieces``, ``graveyard``, the two players, ``current_player`` and the
+``castling_rights`` / ``en_passant_rights`` variables.
 
 Moves enter the game in three layers, and the helpers mirror them:
 
@@ -63,13 +64,30 @@ def bare_game():
     game.move_count = 0
     game.prev_count = 0
     game.state_freq = defaultdict(int)
+    game.castling_rights = home_castling_rights(game)
+    game.en_passant_rights = False
     return game
+
+
+def home_castling_rights(game):
+    """Castling rights for a freshly placed position: a wing has its right when
+    that colour's king and rook both stand on their home squares."""
+    def at_home(file, rank, name, color):
+        piece = game.board.get_tile(file, rank).piece
+        return piece is not None and (piece.name, piece.color) == (name, color)
+
+    return {
+        (color, side): at_home("e", rank, "King", color) and at_home(file, rank, "Rook", color)
+        for color, rank in ((WHITE, 1), (BLACK, 8))
+        for side, file in (("kingside", "h"), ("queenside", "a"))
+    }
 
 
 def standard_game():
     """A ``Game`` in the normal starting position, with no game loop running."""
     game = bare_game()
     game.setup_pieces()
+    game.castling_rights = home_castling_rights(game)
     return game
 
 
@@ -112,6 +130,7 @@ def position(white, black, turn=WHITE):
         place(game, WHITE, token)
     for token in black.split():
         place(game, BLACK, token)
+    game.castling_rights = home_castling_rights(game)
     set_turn(game, turn)
     return game
 

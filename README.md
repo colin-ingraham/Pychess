@@ -32,19 +32,9 @@ python chess.py
 
 Choose two-player mode, the random bot, or the Material bot. Against a bot, your color is picked at random.
 
-```text
-   ────────────────────────
-8 | ♖  .  ♗  ♕  ♔  ♗  ♘  ♖  |
-7 | .  ♙  ♙  ♙  .  ♙  ♙  ♙  |
-6 | ♙  .  ♝  .  .  .  .  .  |   Black:
-5 | .  .  .  .  ♙  .  .  .  |
-4 | .  .  .  .  ♟  .  .  .  |
-3 | .  .  .  .  .  ♞  .  .  |   White:  ♘ (+3)
-2 | ♟  ♟  ♟  ♟  .  ♟  ♟  ♟  |
-1 | ♜  ♞  ♝  ♛  ♚  .  .  ♜  |
-   ────────────────────────
-    a  b  c  d  e  f  g  h
-```
+<p align="center">
+  <img src="docs/terminal.png" alt="The board in the terminal, with White's captured knight and +3 lead shown on the right" width="520">
+</p>
 
 Captured pieces and the material lead are shown beside the board.
 

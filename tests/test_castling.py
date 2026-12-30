@@ -14,13 +14,16 @@ The rook itself, and b1/b8 on the queenside, may be attacked.
 
 import unittest
 
+from game import Game
 from move import CASTLE, Castle
+from player import Player
 from tests.helpers import (
     submit,
     BLACK,
     WHITE,
     ChessTestCase,
     board_snapshot,
+    move,
     piece_at,
     play,
     position,
@@ -371,6 +374,37 @@ class CastleMoveRecordTest(CastlingTestCase):
         game = home()
         game.undo_move(game.apply_move(self.castle_record(game)))
         self.assertCastles(game, "O-O")
+
+
+class CastlingRightsTest(CastlingTestCase):
+    """``Game.castling_rights`` as moves are applied and undone."""
+
+    def rights(self, game):
+        return {right for right, available in game.castling_rights.items() if available}
+
+    def test_constructor_grants_every_right(self):
+        game = Game(Player("W", WHITE), Player("B", BLACK), show_board=False)
+        self.assertEqual(len(self.rights(game)), 4)
+        self.assertIs(game.en_passant_rights, False)
+
+    def test_each_move_clears_only_its_own_rights_and_undo_restores_them(self):
+        cases = {
+            ("e1", "e2"): {(WHITE, "kingside"), (WHITE, "queenside")},
+            ("h1", "h2"): {(WHITE, "kingside")},
+            ("a1", "a2"): {(WHITE, "queenside")},
+            ("e8", "e7"): {(BLACK, "kingside"), (BLACK, "queenside")},
+            ("h8", "h7"): {(BLACK, "kingside")},
+            ("a8", "a7"): {(BLACK, "queenside")},
+            ("h1", "h8"): {(WHITE, "kingside"), (BLACK, "kingside")},  # rook takes rook
+        }
+        for (origin, destination), lost in cases.items():
+            with self.subTest(origin=origin, destination=destination):
+                game = home()
+                before = self.rights(game)
+                record = move(game, origin, destination)
+                self.assertEqual(self.rights(game), before - lost)
+                game.undo_move(record)
+                self.assertEqual(self.rights(game), before)
 
 
 if __name__ == "__main__":

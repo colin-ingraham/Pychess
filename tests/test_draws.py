@@ -129,14 +129,14 @@ class MakeStateTest(ChessTestCase):
 
     def test_king_walk_loses_both_castling_rights(self):
         game = play(standard_game(), "e4", "e5")
-        self.assertEqual(game.castling_rights(), (True, True, True, True))
+        self.assertEqual(tuple(game.castling_rights.values()), (True, True, True, True))
         play(game, "Ke2", "Ke7", "Ke1", "Ke8")
-        self.assertEqual(game.castling_rights(), (False, False, False, False))
+        self.assertEqual(tuple(game.castling_rights.values()), (False, False, False, False))
 
     def test_castling_rights_are_per_side(self):
         game = play(standard_game(), "Nf3", "Nf6", "Rg1")
         # (White kingside, White queenside, Black kingside, Black queenside)
-        self.assertEqual(game.castling_rights(), (False, True, True, True))
+        self.assertEqual(tuple(game.castling_rights.values()), (False, True, True, True))
 
     def test_en_passant_square_when_capture_is_available(self):
         game = position("Ke1 e5", "Ke8 d7")

@@ -9,6 +9,16 @@ from collections import defaultdict
 FIFTY_MOVE_LIMIT = 100  # Half-moves without a capture or pawn move before the 50-move rule applies
 REPETITION_LIMIT = 3    # Occurrences of the same position for a threefold repetition draw
 
+# Castling rights that are lost for good once a piece leaves (or is captured on) one of these squares
+CASTLING_SQUARES = {
+    ("e", 1): (("White", "kingside"), ("White", "queenside")),
+    ("h", 1): (("White", "kingside"),),
+    ("a", 1): (("White", "queenside"),),
+    ("e", 8): (("Black", "kingside"), ("Black", "queenside")),
+    ("h", 8): (("Black", "kingside"),),
+    ("a", 8): (("Black", "queenside"),),
+}
+
 class Game:
     def __init__(self, player1, player2, show_board=True):
         self.player1 = player1
@@ -22,6 +32,13 @@ class Game:
         self.moves = []
         self.move_count = 0
         self.prev_count = 0
+        self.castling_rights = { # True until that King or Rook moves, or the Rook is captured
+            ("White", "kingside"): True,
+            ("White", "queenside"): True,
+            ("Black", "kingside"): True,
+            ("Black", "queenside"): True,
+        }
+        self.en_passant_rights = False # True only when the last move was a double pawn push
         self.state_freq = defaultdict(int) # How many times has a given game state occurred (used for Threefold Repitition Draw)
         self.setup_pieces()
 
@@ -158,11 +175,23 @@ class Game:
             self.move_count = 0
         else:
             self.move_count += 1
+        self.update_rights(move)
 
         return move
 
+    def update_rights(self, move): # Called by apply_move. The old rights are saved on the move so undo_move can restore them.
+        move.prev_castling_rights = self.castling_rights
+        move.prev_en_passant_rights = self.en_passant_rights
+        self.en_passant_rights = move.kind == DOUBLE_PAWN_PUSH
+        for tile in (move.origin, move.destination):
+            for right in CASTLING_SQUARES.get((tile.file, tile.rank), ()):
+                if self.castling_rights[right]:
+                    self.castling_rights = {**self.castling_rights, right: False}
+
     def castle(self, side, color): # Called to determine Castling legality.
-        # Must check no tiles between and that King & Rook has no previous moves And that King does not move to a threatened square
+        # Must check that the right to castle remains, no tiles between, and that King does not move to a threatened square
+        if not self.castling_rights[(color, side)]: # King or Rook has moved, or Rook was captured
+            return None
 
         if color == "Black":
             rank = 8
@@ -182,25 +211,12 @@ class Game:
             between = [king_destination, rook_destination, self.board.get_tile("b", rank)]
         passthrough = [king_tile, king_destination, rook_destination]
 
-        
-        # Check 0 - King and Rook are proper pieces
-        if king_tile.piece is None or king_tile.piece.name != "King" or king_tile.piece.color != color or rook_tile.piece is None or rook_tile.piece.name != "Rook" or rook_tile.piece.color != color:
-            return None
-        
-        # Check 1 - King has not previously moved
-        if len(king_tile.piece.past_tiles) != 1:
-            return None
-
-        # Check 2 - Rook has not previously moved
-        if len(rook_tile.piece.past_tiles) != 1:
-            return None
-
-        # Check 3 - No Pieces between King & Rook
+        # Check 1 - No Pieces between King & Rook
         for b in between:
             if b.piece != None:
                 return None
 
-        # Check 4 - King is not threatened
+        # Check 2 - King is not threatened
         for t in passthrough:
             if self.is_attacked(t, self.enemy_color(color)):
                 return None
@@ -255,6 +271,8 @@ class Game:
         self.moves.pop()
         
         self.move_count = move.prev_count
+        self.castling_rights = move.prev_castling_rights
+        self.en_passant_rights = move.prev_en_passant_rights
 
     
     def destroy_piece(self, piece):
@@ -343,11 +361,13 @@ class Game:
             if piece.color != color:
                 continue
             for candidate in piece.possible_moves(self.board):
+                if candidate.kind == EN_PASSANT and not self.can_en_passant(candidate):
+                    continue
                 move_result = self.apply_move(candidate)
                 king_is_safe = not self.is_in_check(color)
                 if move_result:
                     self.undo_move(candidate)
-                if king_is_safe and ((candidate.kind != EN_PASSANT) or (candidate.kind == EN_PASSANT and self.moves and self.moves[-1].kind == DOUBLE_PAWN_PUSH and self.moves[-1].piece == candidate.captured)):
+                if king_is_safe:
                     legal_moves.append(candidate)
         qs = self.castle("queenside", color)
         ks = self.castle("kingside", color)
@@ -357,26 +377,19 @@ class Game:
             legal_moves.append(ks)
         return legal_moves
 
+    def can_en_passant(self, move): # Only the pawn that was just pushed can be captured
+        return self.en_passant_rights and self.moves[-1].piece is move.captured
+
     def make_state(self):
         placement = tuple(
             (tile.piece.color, tile.piece.name) if tile.piece else None
             for row in self.board.board for tile in row
         )
-        return (placement, self.current_player.color, self.castling_rights(), self.en_passant_square())
-
-    def castling_rights(self):
-        rights = []
-        for color, rank in (("White", 1), ("Black", 8)):
-            king_home = self.unmoved("e", rank, "King", color)
-            rights.append(king_home and self.unmoved("h", rank, "Rook", color)) # Kingside
-            rights.append(king_home and self.unmoved("a", rank, "Rook", color)) # Queenside
-        return tuple(rights)
-
-    def unmoved(self, file, rank, name, color):
-        p = self.board.get_tile(file, rank).piece
-        return p is not None and p.name == name and p.color == color and len(p.past_tiles) == 1
+        return (placement, self.current_player.color, tuple(self.castling_rights.values()), self.en_passant_square())
 
     def en_passant_square(self):
+        if not self.en_passant_rights:
+            return None
         for m in self.generate_legal_moves(self.current_player.color):
             if m.kind == EN_PASSANT:
                 return f"{m.destination.file}{m.destination.rank}"
