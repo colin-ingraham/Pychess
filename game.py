@@ -20,28 +20,25 @@ CASTLING_SQUARES = {
 }
 
 class Game:
-    def __init__(self, player1, player2, show_board=True):
+    def __init__(self, player1, player2, show_board=True, fen="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -"):
         self.player1 = player1
         self.player2 = player2
-        self.show_board = show_board
-        self.current_player = self.player1
-        self.game_over = False
         self.board = Board()
         self.pieces = []
+        fen_result = self.setup_from_fen(fen)
+        if fen_result[0]:
+            self.current_player = fen_result[1]
+            self.castling_rights = fen_result[2]
+            self.en_passant_rights = fen_result[3] # Tile a pawn just skipped over with a double push, otherwise None
+        else:
+            raise ValueError(f"Invalid FEN: {fen}")
+        self.show_board = show_board
+        self.game_over = False
         self.graveyard = []
         self.moves = []
         self.move_count = 0
         self.prev_count = 0
-        self.castling_rights = { # True until that King or Rook moves, or the Rook is captured
-            ("White", "kingside"): True,
-            ("White", "queenside"): True,
-            ("Black", "kingside"): True,
-            ("Black", "queenside"): True,
-        }
-        self.en_passant_rights = False # True only when the last move was a double pawn push
         self.state_freq = defaultdict(int) # How many times has a given game state occurred (used for Threefold Repitition Draw)
-        self.setup_pieces()
-
 
     def start_game(self):
         if self.show_board:
@@ -182,7 +179,10 @@ class Game:
     def update_rights(self, move): # Called by apply_move. The old rights are saved on the move so undo_move can restore them.
         move.prev_castling_rights = self.castling_rights
         move.prev_en_passant_rights = self.en_passant_rights
-        self.en_passant_rights = move.kind == DOUBLE_PAWN_PUSH
+        if move.kind == DOUBLE_PAWN_PUSH:
+            self.en_passant_rights = self.board.get_tile(move.origin.file, (move.origin.rank + move.destination.rank) // 2)
+        else:
+            self.en_passant_rights = None
         for tile in (move.origin, move.destination):
             for right in CASTLING_SQUARES.get((tile.file, tile.rank), ()):
                 if self.castling_rights[right]:
@@ -357,18 +357,14 @@ class Game:
     def generate_legal_moves(self, color):
         """ This function returns the moves that doesn't leave color king in check. Determines checkmate"""
         legal_moves = []
-        for piece in list(self.pieces):
-            if piece.color != color:
-                continue
-            for candidate in piece.possible_moves(self.board):
-                if candidate.kind == EN_PASSANT and not self.can_en_passant(candidate):
-                    continue
-                move_result = self.apply_move(candidate)
-                king_is_safe = not self.is_in_check(color)
-                if move_result:
-                    self.undo_move(candidate)
-                if king_is_safe:
-                    legal_moves.append(candidate)
+        candidates = [m for piece in self.pieces if piece.color == color for m in piece.possible_moves(self.board)]
+        for candidate in candidates + self.en_passant_moves(color):
+            move_result = self.apply_move(candidate)
+            king_is_safe = not self.is_in_check(color)
+            if move_result:
+                self.undo_move(candidate)
+            if king_is_safe:
+                legal_moves.append(candidate)
         qs = self.castle("queenside", color)
         ks = self.castle("kingside", color)
         if qs:
@@ -377,8 +373,24 @@ class Game:
             legal_moves.append(ks)
         return legal_moves
 
-    def can_en_passant(self, move): # Only the pawn that was just pushed can be captured
-        return self.en_passant_rights and self.moves[-1].piece is move.captured
+    def en_passant_moves(self, color):
+        """ This function returns color's pawn captures onto the en passant tile. It does not check king safety."""
+        destination = self.en_passant_rights
+        if destination is None:
+            return []
+        behind = -1 if color == "White" else 1 # The captured pawn and the capturing pawns are one rank behind the destination
+        captured_tile = self.board.find_tile(destination, 0, behind)
+        if not self.has_piece(captured_tile, "Pawn", self.enemy_color(color)):
+            return []
+        moves = []
+        for side in (-1, 1):
+            origin = self.board.find_tile(destination, side, behind)
+            if self.has_piece(origin, "Pawn", color):
+                moves.append(Move(piece=origin.piece, origin=origin, destination=destination, kind=EN_PASSANT, captured=captured_tile.piece, captured_tile=captured_tile))
+        return moves
+
+    def has_piece(self, tile, name, color):
+        return tile is not None and tile.piece is not None and tile.piece.name == name and tile.piece.color == color
 
     def make_state(self):
         placement = tuple(
@@ -388,7 +400,7 @@ class Game:
         return (placement, self.current_player.color, tuple(self.castling_rights.values()), self.en_passant_square())
 
     def en_passant_square(self):
-        if not self.en_passant_rights:
+        if self.en_passant_rights is None:
             return None
         for m in self.generate_legal_moves(self.current_player.color):
             if m.kind == EN_PASSANT:
@@ -397,7 +409,118 @@ class Game:
         
     # --- Board Setup --- #
                                 
-    def setup_pieces(self):
+    def setup_from_fen(self, fen):
+        "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -"
+        fen = fen.split()
+        if len(fen) not in (4, 6): # The last two fields (move counters) are optional
+            return (False, None, None, None)
+        ranks = fen[0].split("/")
+        if len(ranks) != 8:
+            return (False, None, None, None)
+        pieces = {"R": Rook, "P": Pawn, "N": Knight, "Q": Queen, "B": Bishop, "K": King}
+        black = {"p", "n", "b", "r", "q", "k"}
+        white = {"P", "N", "B", "R", "Q", "K"}
+        for r, rank in enumerate(ranks):
+            file = 'a'
+            for c in rank:
+                if ord(file) > ord('h'):
+                    return (False, None, None, None)
+                if c in black:
+                    tile = self.board.get_tile(file, 8 - r)
+                    piece = pieces[c.upper()](color="Black", tile=tile)
+                    tile.add_piece(piece)
+                    self.pieces.append(piece)
+                    file = chr(ord(file) + 1)
+                elif c in white:
+                    tile = self.board.get_tile(file, 8 - r)
+                    piece = pieces[c](color="White", tile=tile)
+                    tile.add_piece(piece)
+                    self.pieces.append(piece)
+                    file = chr(ord(file) + 1)
+                elif c in "12345678":
+                    file = chr(ord(file) + int(c))
+                else: # Unknown piece letter
+                    return (False, None, None, None)
+            if ord(file) != ord('h') + 1: # Rank does not add up to 8 tiles
+                return (False, None, None, None)
+        if not self.is_valid_placement():
+            return (False, None, None, None)
+
+        if fen[1] not in ("w", "b"):
+            return (False, None, None, None)
+        if fen[1] == "w":
+            if self.player1.color == "White":
+                current_player = self.player1
+            else:
+                current_player = self.player2
+        else:
+            if self.player1.color == "Black":
+                current_player = self.player1
+            else:
+                current_player = self.player2
+
+        castling_rights = {
+            ("White", "kingside"): False,
+            ("White", "queenside"): False,
+            ("Black", "kingside"): False,
+            ("Black", "queenside"): False,
+        }
+        if fen[2] != "-":
+            for x in fen[2]:
+                if x == "K":
+                    castling_rights[("White", "kingside")] = True
+                elif x == "Q":
+                    castling_rights[("White", "queenside")] = True
+                elif x == "k":
+                    castling_rights[("Black", "kingside")] = True
+                elif x == "q":
+                    castling_rights[("Black", "queenside")] = True
+                else:
+                    return (False, None, None, None)
+        if not self.is_valid_castling(castling_rights):
+            return (False, None, None, None)
+
+        en_passant_rights = None
+        if fen[3] != "-":
+            en_passant_rights = self.parse_en_passant(fen[3], current_player.color)
+            if en_passant_rights is None:
+                return (False, None, None, None)
+
+        if self.is_in_check(self.enemy_color(current_player.color)): # The side that just moved left its King in check
+            return (False, None, None, None)
+
+        return (True, current_player, castling_rights, en_passant_rights)
+
+    def is_valid_placement(self): # Each side needs exactly one King, and a Pawn can never be on the first or last rank
+        for color in ("White", "Black"):
+            if len([p for p in self.pieces if p.name == "King" and p.color == color]) != 1:
+                return False
+        return not any(p.name == "Pawn" and p.tile.rank in (1, 8) for p in self.pieces)
+
+    def is_valid_castling(self, castling_rights): # A right needs its King and Rook on their home tiles
+        for (color, side), has_right in castling_rights.items():
+            rank = 1 if color == "White" else 8
+            rook_file = "h" if side == "kingside" else "a"
+            if has_right and not (self.has_piece(self.board.get_tile("e", rank), "King", color)
+                                  and self.has_piece(self.board.get_tile(rook_file, rank), "Rook", color)):
+                return False
+        return True
+
+    def parse_en_passant(self, square, color):
+        """ This function returns the tile named by the FEN en passant field, or None if color could not have that right."""
+        if not re.fullmatch("[a-h][36]", square):
+            return None
+        tile = self.board.get_tile(square[0], int(square[1]))
+        forward = 1 if color == "White" else -1
+        start = self.board.find_tile(tile, 0, forward)
+        pushed = self.board.find_tile(tile, 0, -forward)
+        if tile.rank != (6 if color == "White" else 3) or tile.piece is not None or start.piece is not None:
+            return None
+        if not self.has_piece(pushed, "Pawn", self.enemy_color(color)):
+            return None
+        return tile
+
+    def setup_pieces(self): # Legacy, used before FEN implementation
         
         # Setup Opponent Pawns:
         for i in range(8):

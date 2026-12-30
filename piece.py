@@ -30,6 +30,7 @@ class Pawn(Piece):
     def __init__(self, color, tile):
         icon = "♟" if color == "White" else "♙"
         self.direction = 1 if color == "White" else -1
+        self.home_rank = 2 if color == "White" else 7 # Only a pawn on this rank can double push
         super().__init__(color, icon, tile, "Pawn")
 
     def possible_moves(self, board):
@@ -47,7 +48,7 @@ class Pawn(Piece):
             else:
                 move = Move(piece=self, origin=origin, destination=destination, kind=QUIET)
                 moves.append(move)
-                if len(self.past_tiles) == 1 and board.get_tile(self.tile.file, self.tile.rank + (2 * self.direction)).piece == None:
+                if self.tile.rank == self.home_rank and board.get_tile(self.tile.file, self.tile.rank + (2 * self.direction)).piece == None:
                     move = Move(piece=self, origin=origin, destination=board.get_tile(self.tile.file, self.tile.rank + (2 * self.direction)), kind="DOUBLE_PAWN_PUSH")
                     moves.append(move)
 
@@ -71,23 +72,6 @@ class Pawn(Piece):
                 moves.append(Move(piece=self, origin=origin, destination=destination, kind=P_CAPTURE, promotion_type="Bishop"))
             else:
                 moves.append(Move(piece=self, origin=origin, destination=destination, kind=CAPTURE))
-
-        # En Passant
-        if (self.tile.rank == 5 and self.color == "White") or (self.tile.rank == 4 and self.color == "Black"):
-            left = board.find_tile(self.tile, -1, 0)
-            if left and left.piece and left.piece.name == "Pawn" and left.piece.color != self.color:
-                if len(left.piece.past_tiles) == 2: # Double Pawn Push
-                    destination = board.find_tile(self.tile, -1, 1 * self.direction)
-                    if not destination.piece:
-                        moves.append(Move(piece=self, origin=origin, destination=destination, kind=EN_PASSANT, captured=left.piece, captured_tile=left))
-            right = board.find_tile(self.tile, 1, 0)
-            if right and right.piece and right.piece.name == "Pawn" and right.piece.color != self.color:
-                if len(right.piece.past_tiles) == 2:
-                    destination = board.find_tile(self.tile, 1, 1 * self.direction)
-                    if not destination.piece:
-                        moves.append(Move(piece=self, origin=origin, destination=destination, kind=EN_PASSANT, captured=right.piece, captured_tile=right))
-
-
 
         return moves
 

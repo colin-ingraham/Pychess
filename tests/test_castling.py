@@ -4,7 +4,7 @@ A castle is legal only when all of these hold:
 
 * the king and the chosen rook are on their home squares and belong to the
   side to move;
-* neither has ever moved (``len(past_tiles) == 1``), even if it came back;
+* neither has ever moved (``Game.castling_rights``), even if it came back;
 * every square between them is empty;
 * the king is not in check, and neither the square it crosses nor the one it
   lands on is attacked.
@@ -385,7 +385,7 @@ class CastlingRightsTest(CastlingTestCase):
     def test_constructor_grants_every_right(self):
         game = Game(Player("W", WHITE), Player("B", BLACK), show_board=False)
         self.assertEqual(len(self.rights(game)), 4)
-        self.assertIs(game.en_passant_rights, False)
+        self.assertIsNone(game.en_passant_rights)
 
     def test_each_move_clears_only_its_own_rights_and_undo_restores_them(self):
         cases = {

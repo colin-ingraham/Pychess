@@ -23,15 +23,9 @@ variable ``CHESS_PERFT_DEEP=1`` to also run the deep depths (about a minute):
 import os
 import unittest
 
-from tests.helpers import (
-    BLACK,
-    WHITE,
-    board_snapshot,
-    bare_game,
-    mark_moved,
-    place,
-    set_turn,
-)
+from game import Game
+from player import Player
+from tests.helpers import BLACK, WHITE, board_snapshot
 
 RUN_DEEP = os.environ.get("CHESS_PERFT_DEEP") == "1"
 
@@ -69,46 +63,13 @@ POSITIONS = {
     ),
 }
 
-CASTLING_FLAGS = {
-    "K": (WHITE, "kingside"),
-    "Q": (WHITE, "queenside"),
-    "k": (BLACK, "kingside"),
-    "q": (BLACK, "queenside"),
-}
-
-
 def from_fen(fen):
-    """Build a game from the first three FEN fields (placement, side to move, castling).
+    """Build a game from a FEN string.
 
-    The game has no FEN support, so the state the rules code reads is set here:
-    ``castling_rights`` comes from the castling field, and pawns off their home
-    rank are marked moved (no double step).  The en passant field must be ``-``.
+    Goes through the real ``Game`` constructor, so the perft counts also check
+    ``setup_from_fen``.
     """
-    placement, side, castling, en_passant = fen.split()[:4]
-    if en_passant != "-":
-        raise ValueError("from_fen does not support an en passant square")
-
-    game = bare_game()
-    for row_index, row in enumerate(placement.split("/")):
-        rank = 8 - row_index
-        file_index = 0
-        for ch in row:
-            if ch.isdigit():
-                file_index += int(ch)
-                continue
-            square = f"{'abcdefgh'[file_index]}{rank}"
-            color = WHITE if ch.isupper() else BLACK
-            letter = ch.upper()
-            piece = place(game, color, square if letter == "P" else letter + square)
-            if letter == "P":
-                home_rank = 2 if color == WHITE else 7
-                if rank != home_rank:
-                    mark_moved(piece)
-            file_index += 1
-
-    game.castling_rights = {right: flag in castling for flag, right in CASTLING_FLAGS.items()}
-    set_turn(game, WHITE if side == "w" else BLACK)
-    return game
+    return Game(Player("WhitePlayer", WHITE), Player("BlackPlayer", BLACK), show_board=False, fen=fen)
 
 
 def other(color):

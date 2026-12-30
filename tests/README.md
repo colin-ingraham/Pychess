@@ -33,6 +33,7 @@ or two plies further. If a count is wrong, the failure prints a per-move breakdo
 | `test_draws.py` | Draws: `make_state` keys, the half-move clock, insufficient material, 50-move rule, threefold repetition through `game_loop` |
 | `test_bot.py` | `RandomMoveBot`: legal, random, non-mutating choices; checks, pins, promotion, castling; bots in `game_loop`, bot-vs-bot games to completion |
 | `test_game_over.py` | `is_game_over`: checkmate (and its winner), stalemate, each draw reason, priority of mate over draws; `game_loop` end messages; `Material` seeing mate in its search |
+| `test_fen.py` | `setup_from_fen`: placement, turn, castling, en passant, and rejected FENs |
 | `test_perft.py` | Perft: total legal move sequences from six reference positions, compared with published counts |
 
 ## Writing a new test
@@ -58,8 +59,7 @@ call is recorded in `game.moves`, so it can set up an en passant position:
 
 ```python
 game = position("Ke1 e5", "Ke8 d7")
-mark_moved(piece_at(game, "e5"))   # a pawn placed off its home rank must look moved
-move(game, "d7", "d5")             # Black's double step is now the last move
+move(game, "d7", "d5")             # sets game.en_passant_rights to the d6 tile
 set_turn(game, WHITE)
 self.assertTrue(submit(game, "exd6"))
 ```
@@ -74,7 +74,7 @@ square names rather than object reprs.
 
 ## Deliberately not covered
 
-These features aren't implemented yet, so they are out of scope: FEN and clocks.
+Clocks aren't implemented yet, so they are out of scope.
 
 ## Known bugs
 

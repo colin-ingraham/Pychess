@@ -8,13 +8,13 @@ the capturer, not from the destination.  The right lapses if not used at once.
 
 Tests are layered so a failure points at the right place:
 
-* generation tests call ``possible_moves`` directly (no legality search);
+* generation tests call ``Game.en_passant_moves`` directly (no legality search);
 * apply/undo tests call ``apply_move`` / ``undo_move`` on the en passant record;
 * notation and legality tests go through ``submit`` /
   ``generate_legal_moves``.
 
-Double steps are made with ``move()`` (raw ``apply_move``) so the pushed pawn's
-``past_tiles`` history is exactly what a real game would leave behind.
+Double steps are made with ``move()`` (raw ``apply_move``), which sets
+``Game.en_passant_rights`` to the skipped tile as in a real game.
 """
 
 import unittest
@@ -28,7 +28,7 @@ from tests.helpers import (
     board_snapshot,
     mark_moved,
     move,
-    moves_from,
+    legal_moves_from,
     piece_at,
     play,
     position,
@@ -69,30 +69,30 @@ def black_ready(capturer="e4", pusher_from="d2", pusher_to="d4", extra_white="",
 
 
 def en_passant_moves(game, square):
-    return [m for m in piece_at(game, square).possible_moves(game.board) if m.kind == EN_PASSANT]
+    return [m for m in game.en_passant_moves(piece_at(game, square).color) if m.origin is square_tile(game, square)]
 
 
 # --------------------------------------------------------------------------- #
-#  Generation (pseudo-legal, Pawn.possible_moves only)
+#  Generation (pseudo-legal, Game.en_passant_moves only)
 # --------------------------------------------------------------------------- #
 
 class EnPassantGenerationTest(ChessTestCase):
     def test_white_captures_to_the_left(self):
         game = white_ready(capturer="e5", pusher_from="d7", pusher_to="d5")
-        self.assertIn("d6", moves_from(game, "e5"))
+        self.assertIn("d6", legal_moves_from(game, "e5"))
 
     def test_white_captures_to_the_right(self):
         game = white_ready(capturer="e5", pusher_from="f7", pusher_to="f5")
-        self.assertIn("f6", moves_from(game, "e5"))
+        self.assertIn("f6", legal_moves_from(game, "e5"))
 
     def test_black_captures_to_the_left(self):
         """'Left' from White's view: Black on e4 takes a pawn that arrived on d4."""
         game = black_ready(capturer="e4", pusher_from="d2", pusher_to="d4")
-        self.assertIn("d3", moves_from(game, "e4"))
+        self.assertIn("d3", legal_moves_from(game, "e4"))
 
     def test_black_captures_to_the_right(self):
         game = black_ready(capturer="e4", pusher_from="f2", pusher_to="f4")
-        self.assertIn("f3", moves_from(game, "e4"))
+        self.assertIn("f3", legal_moves_from(game, "e4"))
 
     def test_the_move_record_names_the_victim_and_its_square(self):
         game = white_ready(capturer="e5", pusher_from="f7", pusher_to="f5")
@@ -147,7 +147,8 @@ class EnPassantGenerationTest(ChessTestCase):
     def test_wrong_rank_offers_nothing(self):
         game = position("Ke1 e4", "Ke8 d6")
         mark_moved(piece_at(game, "e4"))
-        move(game, "d6", "d4")  # fake arrival beside it
+        move(game, "d6", "d5")
+        move(game, "d5", "d4")  # beside it, but not by a double push
         self.assertEqual(en_passant_moves(game, "e4"), [])
 
     def test_edge_file_pawns_do_not_crash(self):
@@ -162,7 +163,7 @@ class EnPassantGenerationTest(ChessTestCase):
 
     def test_edge_file_pawn_can_still_capture_inwards(self):
         game = white_ready(capturer="a5", pusher_from="b7", pusher_to="b5")
-        self.assertIn("b6", moves_from(game, "a5"))
+        self.assertIn("b6", legal_moves_from(game, "a5"))
 
 
 # --------------------------------------------------------------------------- #
@@ -316,21 +317,22 @@ class EnPassantThroughNotationTest(ChessTestCase):
 
 
 class EnPassantRightsTest(ChessTestCase):
-    """``Game.en_passant_rights`` is True only straight after a double pawn push."""
+    """``Game.en_passant_rights`` is the skipped tile straight after a double pawn push, else None."""
 
     def test_only_a_double_push_grants_the_right(self):
         game = standard_game()
-        for notation, expected in (("e4", True), ("Nf6", False), ("d3", False), ("d5", True), ("exd5", False)):
+        for notation, expected in (("e4", "e3"), ("Nf6", None), ("d3", None), ("d5", "d6"), ("exd5", None)):
             with self.subTest(notation=notation):
                 play(game, notation)
-                self.assertIs(game.en_passant_rights, expected)
+                tile = None if expected is None else square_tile(game, expected)
+                self.assertIs(game.en_passant_rights, tile)
 
     def test_undo_restores_the_right(self):
         game = white_ready()
         record = move(game, "e1", "e2")
-        self.assertIs(game.en_passant_rights, False)
+        self.assertIsNone(game.en_passant_rights)
         game.undo_move(record)
-        self.assertIs(game.en_passant_rights, True)
+        self.assertIs(game.en_passant_rights, square_tile(game, "d6"))
         self.assertTrue(submit(game, "exd6"))
 
 

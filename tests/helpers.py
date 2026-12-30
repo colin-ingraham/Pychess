@@ -65,7 +65,7 @@ def bare_game():
     game.prev_count = 0
     game.state_freq = defaultdict(int)
     game.castling_rights = home_castling_rights(game)
-    game.en_passant_rights = False
+    game.en_passant_rights = None
     return game
 
 
@@ -214,12 +214,10 @@ class ChessTestCase(unittest.TestCase):
 
 
 def mark_moved(piece):
-    """Make a piece look like it has already moved.
+    """Make a piece look like it has already moved, by adding to ``past_tiles``.
 
-    ``Pawn.possible_moves`` infers "has not moved yet" from
-    ``len(past_tiles) == 1`` rather than from a flag, so a pawn dropped onto a
-    non-home square by ``position()`` would still offer a double step.  Tests
-    that need a pawn away from its home rank call this to fake the history.
+    The rules no longer read this history: double pushes depend on the pawn's
+    rank, castling on ``castling_rights`` and en passant on ``en_passant_rights``.
     """
     piece.past_tiles.append(piece.tile)
     return piece
